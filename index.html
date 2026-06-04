@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>旅行パッキングチェックリスト</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 min-h-screen">
+<div class="max-w-2xl mx-auto p-4">
+  <h1 class="text-2xl font-bold text-center text-teal-700 mb-1">旅行パッキングチェックリスト</h1>
+  <p class="text-center text-gray-500 text-sm mb-4">条件別リスト生成 ＋ カスタムアイテム管理</p>
+
+  <!-- 条件設定 -->
+  <div class="bg-white rounded-xl shadow p-4 mb-4">
+    <h2 class="font-semibold text-gray-700 mb-3">旅行条件</h2>
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div>
+        <label class="block text-xs font-medium text-gray-600 mb-1">旅行先</label>
+        <select id="dest" class="w-full border rounded-lg px-2 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-400">
+          <option value="domestic">国内</option>
+          <option value="overseas">海外</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-gray-600 mb-1">季節</label>
+        <select id="season" class="w-full border rounded-lg px-2 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-400">
+          <option value="spring">春（3-5月）</option>
+          <option value="summer">夏（6-8月）</option>
+          <option value="autumn">秋（9-11月）</option>
+          <option value="winter">冬（12-2月）</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-gray-600 mb-1">宿泊数</label>
+        <select id="nights" class="w-full border rounded-lg px-2 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-400">
+          <option value="1">1泊</option>
+          <option value="2">2泊</option>
+          <option value="3">3泊</option>
+          <option value="4">4泊</option>
+          <option value="5">5泊</option>
+          <option value="6">6泊</option>
+          <option value="7">7泊</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-gray-600 mb-1">移動手段</label>
+        <select id="transport" class="w-full border rounded-lg px-2 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-400">
+          <option value="plane">飛行機</option>
+          <option value="shinkansen">新幹線</option>
+          <option value="car">車</option>
+        </select>
+      </div>
+    </div>
+    <button onclick="generateList()" class="w-full mt-3 bg-teal-600 hover:bg-teal-700 text-white font-bold py-2 rounded-lg transition">リストを生成</button>
+  </div>
+
+  <!-- カスタム追加 -->
+  <div class="bg-white rounded-xl shadow p-4 mb-4">
+    <h2 class="font-semibold text-gray-700 mb-2">カスタムアイテムを追加</h2>
+    <div class="flex gap-2">
+      <input id="custom-input" type="text" placeholder="例: 変換プラグ" class="flex-1 border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-400">
+      <select id="custom-cat" class="border rounded-lg px-2 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-400">
+        <option value="その他">その他</option>
+        <option value="書類・貴重品">書類・貴重品</option>
+        <option value="衣類">衣類</option>
+        <option value="洗面・衛生">洗面・衛生</option>
+        <option value="電子機器">電子機器</option>
+        <option value="薬・健康">薬・健康</option>
+      </select>
+      <button onclick="addCustom()" class="bg-teal-100 hover:bg-teal-200 text-teal-700 font-semibold px-3 py-2 rounded-lg text-sm transition">追加</button>
+    </div>
+  </div>
+
+  <!-- チェックリスト -->
+  <div id="checklist-container" class="space-y-4"></div>
+
+  <!-- 進捗バー -->
+  <div id="progress-section" class="hidden bg-white rounded-xl shadow p-4 mt-4">
+    <div class="flex justify-between text-sm text-gray-600 mb-1">
+      <span>パッキング進捗</span>
+      <span id="progress-text">0 / 0</span>
+    </div>
+    <div class="w-full bg-gray-200 rounded-full h-3">
+      <div id="progress-bar" class="h-3 rounded-full bg-teal-500 transition-all duration-300" style="width:0%"></div>
+    </div>
+    <div class="flex justify-between mt-2">
+      <button onclick="checkAll()" class="text-xs text-teal-600 hover:underline">全てチェック</button>
+      <button onclick="uncheckAll()" class="text-xs text-gray-500 hover:underline">チェックをリセット</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const KEY = 'app-factory-trip-packing-checklist-7d-v1';
+
+const BASE_ITEMS = {
+  '書類・貴重品': ['財布・現金', 'クレジットカード', '身分証明書（運転免許証等）', '緊急連絡先メモ'],
+  '衣類': ['着替え上衣', '着替え下衣', '下着・靴下', 'パジャマ・部屋着'],
+  '洗面・衛生': ['歯ブラシ・歯磨き粉', 'シャンプー・ボディソープ', 'タオル（フェイス）', '髪型整髪グッズ', '化粧品・スキンケア'],
+  '電子機器': ['スマートフォン', 'モバイルバッテリー', '充電ケーブル', 'イヤホン'],
+  '薬・健康': ['常備薬', '絆創膏・救急セット', '日焼け止め'],
+  'その他': ['エコバッグ', 'ハンカチ・ティッシュ', '折りたたみ傘'],
+};
+
+const DEST_ITEMS = {
+  overseas: {
+    '書類・貴重品': ['パスポート（有効期限確認）', 'ビザ・入国書類（必要な場合）', '海外旅行保険証書', '現地通貨・外貨'],
+    '電子機器': ['変換プラグ・変圧器', 'SIMカード/eSIMまたはWi-Fiルーター'],
+    '洗面・衛生': ['虫除けスプレー'],
+    'その他': ['ガイドブック・地図', '翻訳アプリ（オフライン対応）'],
+  },
+  domestic: {
+    '書類・貴重品': ['宿泊予約確認書'],
+    'その他': [],
+  },
+};
+
+const TRANSPORT_ITEMS = {
+  plane: { '書類・貴重品': ['搭乗券・eチケット', '保安検査通過用・液体物小分け袋'] },
+  shinkansen: { '書類・貴重品': ['新幹線チケット・予約確認書'] },
+  car: { 'その他': ['カーナビ・スマホホルダー', '車内スナック・飲み物', '緊急セット（車載用）'] },
+};
+
+const SEASON_ITEMS = {
+  summer: { '衣類': ['日焼け対策アウター・帽子', '水着・ビーチサンダル（海・プール向け）'], '洗面・衛生': ['制汗グッズ'] },
+  winter: { '衣類': ['防寒コート・ダウン', 'マフラー・手袋', 'ニット帽'], '洗面・衛生': ['リップクリーム', 'ハンドクリーム'] },
+  spring: { '衣類': ['薄手の羽織り・カーデガン'], '洗面・衛生': ['花粉症対策グッズ（必要な方）'] },
+  autumn: { '衣類': ['重ね着用インナー'], '其の他': [] },
+};
+
+const NIGHTS_EXTRA = (n) => {
+  const items = {};
+  if (n >= 3) {
+    items['洗面・衛生'] = ['洗濯用洗剤（少量）'];
+    items['衣類'] = [`着替え追加（${n}泊分）`];
+  }
+  if (n >= 5) {
+    items['その他'] = ['折りたたみバッグ（荷物増量対応）'];
+  }
+  return items;
+};
+
+let state = {}; // { category: { label: checked } }
+let customItems = []; // { cat, label }
+
+function mergeItems(dest, season, nights, transport) {
+  const merged = {};
+  function add(cat, items) {
+    if (!items || !items.length) return;
+    if (!merged[cat]) merged[cat] = [];
+    items.forEach(it => { if (!merged[cat].includes(it)) merged[cat].push(it); });
+  }
+  Object.entries(BASE_ITEMS).forEach(([cat, items]) => add(cat, items));
+  const dExtra = DEST_ITEMS[dest] || {};
+  Object.entries(dExtra).forEach(([cat, items]) => add(cat, items));
+  const sExtra = SEASON_ITEMS[season] || {};
+  Object.entries(sExtra).forEach(([cat, items]) => add(cat, items));
+  const tExtra = TRANSPORT_ITEMS[transport] || {};
+  Object.entries(tExtra).forEach(([cat, items]) => add(cat, items));
+  const nExtra = NIGHTS_EXTRA(parseInt(nights));
+  Object.entries(nExtra).forEach(([cat, items]) => add(cat, items));
+  customItems.forEach(ci => add(ci.cat, [ci.label]));
+  return merged;
+}
+
+function generateList() {
+  const dest      = document.getElementById('dest').value;
+  const season    = document.getElementById('season').value;
+  const nights    = document.getElementById('nights').value;
+  const transport = document.getElementById('transport').value;
+
+  const items = mergeItems(dest, season, nights, transport);
+
+  // stateを初期化（既存チェック状態は保持）
+  Object.entries(items).forEach(([cat, list]) => {
+    if (!state[cat]) state[cat] = {};
+    list.forEach(label => {
+      if (!(label in state[cat])) state[cat][label] = false;
+    });
+  });
+
+  renderChecklist(items);
+  saveState(dest, season, nights, transport);
+}
+
+function renderChecklist(items) {
+  const container = document.getElementById('checklist-container');
+  const catColors = {
+    '書類・貴重品': 'border-red-300 bg-red-50',
+    '衣類':         'border-blue-300 bg-blue-50',
+    '洗面・衛生':   'border-purple-300 bg-purple-50',
+    '電子機器':     'border-green-300 bg-green-50',
+    '薬・健康':     'border-orange-300 bg-orange-50',
+    'その他':       'border-gray-300 bg-gray-50',
+  };
+
+  container.innerHTML = Object.entries(items).map(([cat, list]) => {
+    const color = catColors[cat] || 'border-gray-300 bg-gray-50';
+    const rows = list.map(label => {
+      const checked = state[cat] && state[cat][label];
+      const isCustom = customItems.some(ci => ci.cat === cat && ci.label === label);
+      return `<div class="flex items-center gap-2 py-1 ${checked ? 'opacity-50' : ''}">
+        <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleItem('${escHtml(cat)}','${escHtml(label)}')"
+          class="w-4 h-4 rounded accent-teal-600 cursor-pointer">
+        <span class="text-sm flex-1 ${checked ? 'line-through text-gray-400' : 'text-gray-700'}">${escHtml(label)}</span>
+        ${isCustom ? `<button onclick="removeCustom('${escHtml(cat)}','${escHtml(label)}')" class="text-gray-300 hover:text-red-400 text-xs">✕</button>` : ''}
+      </div>`;
+    }).join('');
+    return `<div class="bg-white rounded-xl shadow p-4 border ${color}">
+      <h3 class="font-semibold text-gray-700 mb-2">${cat}</h3>
+      ${rows}
+    </div>`;
+  }).join('');
+
+  document.getElementById('progress-section').classList.remove('hidden');
+  updateProgress();
+}
+
+function escHtml(str) { return str.replace(/'/g,"\\\'").replace(/"/g,'&quot;'); }
+
+function toggleItem(cat, label) {
+  if (!state[cat]) state[cat] = {};
+  state[cat][label] = !state[cat][label];
+  saveCurrent();
+  // re-render only checkboxes / line-through
+  const allRows = document.querySelectorAll('[data-item]');
+  // simple re-render
+  const dest      = document.getElementById('dest').value;
+  const season    = document.getElementById('season').value;
+  const nights    = document.getElementById('nights').value;
+  const transport = document.getElementById('transport').value;
+  renderChecklist(mergeItems(dest, season, nights, transport));
+}
+
+function addCustom() {
+  const val = document.getElementById('custom-input').value.trim();
+  const cat = document.getElementById('custom-cat').value;
+  if (!val) return;
+  if (customItems.some(ci => ci.label === val && ci.cat === cat)) { alert('同じアイテムが既に存在します。'); return; }
+  customItems.push({ cat, label: val });
+  document.getElementById('custom-input').value = '';
+  generateList();
+}
+
+function removeCustom(cat, label) {
+  customItems = customItems.filter(ci => !(ci.cat === cat && ci.label === label));
+  if (state[cat]) delete state[cat][label];
+  generateList();
+}
+
+function checkAll() {
+  Object.entries(state).forEach(([cat, items]) => {
+    Object.keys(items).forEach(label => state[cat][label] = true);
+  });
+  const dest      = document.getElementById('dest').value;
+  const season    = document.getElementById('season').value;
+  const nights    = document.getElementById('nights').value;
+  const transport = document.getElementById('transport').value;
+  renderChecklist(mergeItems(dest, season, nights, transport));
+  saveCurrent();
+}
+
+function uncheckAll() {
+  Object.entries(state).forEach(([cat, items]) => {
+    Object.keys(items).forEach(label => state[cat][label] = false);
+  });
+  const dest      = document.getElementById('dest').value;
+  const season    = document.getElementById('season').value;
+  const nights    = document.getElementById('nights').value;
+  const transport = document.getElementById('transport').value;
+  renderChecklist(mergeItems(dest, season, nights, transport));
+  saveCurrent();
+}
+
+function updateProgress() {
+  const all   = Object.values(state).flatMap(v => Object.values(v));
+  const done  = all.filter(Boolean).length;
+  const total = all.length;
+  document.getElementById('progress-text').textContent = `${done} / ${total}`;
+  document.getElementById('progress-bar').style.width  = total ? `${(done/total)*100}%` : '0%';
+}
+
+function saveCurrent() {
+  const dest      = document.getElementById('dest').value;
+  const season    = document.getElementById('season').value;
+  const nights    = document.getElementById('nights').value;
+  const transport = document.getElementById('transport').value;
+  saveState(dest, season, nights, transport);
+}
+
+function saveState(dest, season, nights, transport) {
+  localStorage.setItem(KEY, JSON.stringify({ dest, season, nights, transport, state, customItems, ts: Date.now() }));
+}
+
+// 復元
+(function restore() {
+  const saved = localStorage.getItem(KEY);
+  if (!saved) return;
+  try {
+    const d = JSON.parse(saved);
+    if (d.dest)      document.getElementById('dest').value      = d.dest;
+    if (d.season)    document.getElementById('season').value    = d.season;
+    if (d.nights)    document.getElementById('nights').value    = d.nights;
+    if (d.transport) document.getElementById('transport').value = d.transport;
+    if (d.state)       state       = d.state;
+    if (d.customItems) customItems = d.customItems;
+    generateList();
+  } catch(e) {}
+})();
+
+// 現在の季節を初期値に
+(function setDefaultSeason() {
+  const m = new Date().getMonth() + 1;
+  const s = m >= 3 && m <= 5 ? 'spring' : m >= 6 && m <= 8 ? 'summer' : m >= 9 && m <= 11 ? 'autumn' : 'winter';
+  document.getElementById('season').value = s;
+})();
+</script>
+</body>
+</html>
